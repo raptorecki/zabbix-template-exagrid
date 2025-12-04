@@ -1,0 +1,1071 @@
+zabbix_export:
+  version: '6.0'
+  date: '2024-12-05T16:00:00Z'
+  groups:
+    - uuid: '7df96b18c230490a8a0a9e2307226338'
+      name: 'Templates/Storage'
+  templates:
+    - uuid: '5b062c9d460844788531121654c602a1'
+      template: 'Template ExaGrid SNMP'
+      name: 'ExaGrid Backup Appliance SNMP'
+      description: |
+        Monitoring template for ExaGrid backup and deduplication appliances via SNMP.
+        
+        Includes:
+        - ExaGrid specific metrics (Landing/Retention space, Deduplication ratios, Replication queues).
+        - OS-level File System monitoring (via HOST-RESOURCES-MIB).
+        - CPU Load monitoring (via HOST-RESOURCES-MIB).
+        - Detailed Memory monitoring (Physical, Swap, Cache, Buffers).
+        - Network Interface statistics (via IF-MIB) including Speed, MTU, and Admin Status.
+        - Configurable alerts via Macros.
+      groups:
+        - name: 'Templates/Storage'
+      items:
+        # --- System Info ---
+        - uuid: '1c304958672140498867213049586721'
+          name: 'System Description'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.1.0'
+          key: 'system.descr'
+          delay: '3600'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'System description and firmware version'
+          tags:
+            - tag: component
+              value: system
+
+        - uuid: '2d415069783241508978324150697832'
+          name: 'Firmware Version'
+          type: DEPENDENT
+          key: 'system.firmware'
+          delay: '0'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'Extracted Firmware Version'
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - 'ExaGrid .*, (.*)'
+                - '\1'
+          master_item:
+            key: 'system.descr'
+          tags:
+            - tag: component
+              value: inventory
+
+        - uuid: '3e526170894342618089435261708943'
+          name: 'System Object ID'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.2.0'
+          key: 'system.objectid'
+          delay: '3600'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'ExaGrid model identifier OID'
+          tags:
+            - tag: component
+              value: system
+
+        - uuid: '4f637281905443728190546372819054'
+          name: 'System Uptime'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.3.0'
+          key: 'system.uptime'
+          delay: '60'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'uptime'
+          description: 'System uptime in 1/100th of a second'
+          tags:
+            - tag: component
+              value: system
+
+        - uuid: '5a748392016544838201657483920165'
+          name: 'System Name'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.5.0'
+          key: 'system.name'
+          delay: '3600'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'Hostname of the ExaGrid device'
+          tags:
+            - tag: component
+              value: system
+
+        - uuid: '6b859403127645948312768594031276'
+          name: 'System Location'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.6.0'
+          key: 'system.location'
+          delay: '3600'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'Physical location of the device'
+          tags:
+            - tag: component
+              value: inventory
+
+        - uuid: '7c960514238746058423879605142387'
+          name: 'System Contact'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.1.4.0'
+          key: 'system.contact'
+          delay: '3600'
+          history: '7d'
+          trends: '0'
+          value_type: CHAR
+          description: 'Contact information for the device'
+          tags:
+            - tag: component
+              value: inventory
+
+        # --- ExaGrid Specific Metrics ---
+
+        - uuid: '8d071625349847168534980716253498'
+          name: 'Landing Space Configured (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.1.1.0'
+          key: 'exagrid.landing.configured'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Configured landing space in Gigabytes'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: '9e182736450948278645091827364509'
+          name: 'Landing Space Available (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.1.3.0'
+          key: 'exagrid.landing.available'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Available landing space in Gigabytes'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'af293847561049388756102938475610'
+          name: 'Landing Space Used (%)'
+          type: CALCULATED
+          key: 'exagrid.landing.used.percent'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: FLOAT
+          units: '%'
+          params: '((last(//exagrid.landing.configured) - last(//exagrid.landing.available)) / last(//exagrid.landing.configured)) * 100'
+          description: 'Landing space utilization percentage'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'b0304958672140498867213049586721'
+          name: 'Retention Space Configured (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.2.1.0'
+          key: 'exagrid.retention.configured'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Configured retention space in Gigabytes'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'c1415069783241508978324150697832'
+          name: 'Retention Space Available (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.2.3.0'
+          key: 'exagrid.retention.available'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Available retention space in Gigabytes'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'd2526170894342618089435261708943'
+          name: 'Retention Space Primary Shares (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.2.5.0'
+          key: 'exagrid.retention.primary.shares'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Retention space consumed by primary shares'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'e3637281905443728190546372819054'
+          name: 'Retention Space Replicas (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.2.7.0'
+          key: 'exagrid.retention.replicas'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Retention space consumed by incoming replication'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: 'f4748392016544838201657483920165'
+          name: 'Retention Space Pending Purge (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.2.13.0'
+          key: 'exagrid.retention.pending.purge'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Retention space with retention time lock pending purge'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: '05859403127645948312768594031276'
+          name: 'Retention Space Used (%)'
+          type: CALCULATED
+          key: 'exagrid.retention.used.percent'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: FLOAT
+          units: '%'
+          params: '((last(//exagrid.retention.configured) - last(//exagrid.retention.available)) / last(//exagrid.retention.configured)) * 100'
+          description: 'Retention space utilization percentage'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: '16960514238746058423879605142387'
+          name: 'Backup Data Available (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.3.1.0'
+          key: 'exagrid.backup.data.available'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Amount of data available for restore by backup applications'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: '27071625349847168534980716253498'
+          name: 'Backup Data Space Consumed (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.3.3.0'
+          key: 'exagrid.backup.data.consumed'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Amount of consumed retention space'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: storage
+
+        - uuid: '38182736450948278645091827364509'
+          name: 'Deduplication Ratio'
+          type: CALCULATED
+          key: 'exagrid.dedup.ratio'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: FLOAT
+          params: 'last(//exagrid.backup.data.available) / last(//exagrid.backup.data.consumed)'
+          description: 'Deduplication ratio (higher is better)'
+          tags:
+            - tag: component
+              value: performance
+
+        - uuid: '49293847561049388756102938475610'
+          name: 'Pending Deduplication (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.4.1.0'
+          key: 'exagrid.pending.dedup'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Amount of data not yet deduplicated'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: queue
+
+        - uuid: '5a304958672140498867213049586721'
+          name: 'Pending Deduplication Age'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.4.3.0'
+          key: 'exagrid.pending.dedup.age'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 's'
+          description: 'Time data has been pending deduplication (in centiseconds, divide by 100 for seconds)'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: queue
+
+        - uuid: '6b415069783241508978324150697832'
+          name: 'Pending Replication (GB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.5.1.0'
+          key: 'exagrid.pending.replication'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          description: 'Amount of data not yet replicated'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1073741824'
+          tags:
+            - tag: component
+              value: queue
+
+        - uuid: '7c526170894342618089435261708943'
+          name: 'Pending Replication Age'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.5.3.0'
+          key: 'exagrid.pending.replication.age'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 's'
+          description: 'Time data has been pending replication (in centiseconds, divide by 100 for seconds)'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: queue
+
+        - uuid: '8d637281905443728190546372819054'
+          name: 'Server Alarm State'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.6.1.0'
+          key: 'exagrid.server.alarm.state'
+          delay: '60'
+          history: '90d'
+          trends: '0'
+          value_type: UNSIGNED
+          description: 'Server alarm state: 1=Normal, 2=Warning, 3=Error'
+          valuemap:
+            name: 'ExaGrid Alarm State'
+          tags:
+            - tag: component
+              value: health
+
+        - uuid: '9e748392016544838201657483920165'
+          name: 'Server Read Rate (MB/s)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.7.1.0'
+          key: 'exagrid.server.read.rate'
+          delay: '60'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'Bps'
+          description: 'Rate at which data is being read from the ExaGrid server'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1048576'
+          tags:
+            - tag: component
+              value: performance
+
+        - uuid: 'af859403127645948312768594031276'
+          name: 'Server Write Rate (MB/s)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.7.2.0'
+          key: 'exagrid.server.write.rate'
+          delay: '60'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'Bps'
+          description: 'Rate at which data is being written to the ExaGrid server'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1048576'
+          tags:
+            - tag: component
+              value: performance
+
+        - uuid: 'b0960514238746058423879605142387'
+          name: 'Server Dedup Rate (MB/s)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.14941.4.7.3.0'
+          key: 'exagrid.server.dedup.rate'
+          delay: '60'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'Bps'
+          description: 'Rate at which data is being deduplicated'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1048576'
+          tags:
+            - tag: component
+              value: performance
+
+        - uuid: 'c1071625349847168534980716253498'
+          name: 'Total Memory (KB)'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.2.1.25.2.2.0'
+          key: 'memory.total'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1024'
+          description: 'Total memory available on the ExaGrid device'
+          tags:
+            - tag: component
+              value: system
+
+        # --- New Items for Memory Utilization (using Physical Memory from hrStorage) ---
+        - uuid: 'd2182736450948278645091827364509'
+          name: 'Physical Memory Used'
+          type: SNMP_AGENT
+          # OID for hrStorageUsed where hrStorageDescr = "Physical memory"
+          snmp_oid: '1.3.6.1.2.1.25.2.3.1.6.1'
+          key: 'vm.memory.used[physical]'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: UNSIGNED
+          units: 'B'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '1024'
+          description: 'Used physical memory'
+          tags:
+            - tag: component
+              value: memory
+
+        - uuid: 'e3293847561049388756102938475610'
+          name: 'Memory Utilization'
+          type: CALCULATED
+          key: 'vm.memory.utilization'
+          delay: '300'
+          history: '30d'
+          trends: '365d'
+          value_type: FLOAT
+          units: '%'
+          # Calculation: (Used / Total) * 100
+          params: '(last(//vm.memory.used[physical]) / last(//memory.total)) * 100'
+          description: 'Memory utilization percentage'
+          tags:
+            - tag: component
+              value: memory
+          triggers:
+            - uuid: 'f4304958672140498867213049586721'
+              expression: 'last(/Template ExaGrid SNMP/vm.memory.utilization)>{$EXAGRID.MEMORY.UTIL.WARN}'
+              name: 'High Memory Utilization (> {$EXAGRID.MEMORY.UTIL.WARN}%)'
+              priority: WARNING
+              description: 'Physical memory usage is over the configured warning threshold.'
+              tags:
+                - tag: scope
+                  value: performance
+
+      discovery_rules:
+        - uuid: '05415069783241508978324150697832'
+          name: 'Network Interface Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#IFNAME},1.3.6.1.2.1.2.2.1.2]'
+          key: 'net.if.discovery'
+          delay: '3600'
+          description: 'Discovery of network interfaces via IF-MIB'
+          item_prototypes:
+            - uuid: '16526170894342618089435261708943'
+              name: 'Interface {#IFNAME}: Operational Status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}'
+              key: 'net.if.status[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '0'
+              value_type: UNSIGNED
+              description: 'Operational status of interface {#IFNAME}'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '27637281905443728190546372819054'
+              name: 'Interface {#IFNAME}: Admin Status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}'
+              key: 'net.if.admin_status[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '0'
+              value_type: UNSIGNED
+              description: 'Administrative status of interface {#IFNAME}'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+              trigger_prototypes:
+                - uuid: '38748392016544838201657483920165'
+                  expression: 'last(/Template ExaGrid SNMP/net.if.admin_status[{#IFNAME}])=1 and last(/Template ExaGrid SNMP/net.if.status[{#IFNAME}])<>1'
+                  name: 'Interface {#IFNAME} is Down (Oper) but Up (Admin)'
+                  priority: AVERAGE
+                  description: 'Interface is administratively enabled but operationally down (e.g. cable unplugged).'
+                  tags:
+                    - tag: scope
+                      value: availability
+
+            - uuid: '49859403127645948312768594031276'
+              name: 'Interface {#IFNAME}: Speed'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}'
+              key: 'net.if.speed[{#IFNAME}]'
+              delay: '3600'
+              history: '7d'
+              trends: '0'
+              value_type: UNSIGNED
+              units: 'bps'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '1000000'
+              description: 'Bandwidth of the interface in bits per second'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '5a960514238746058423879605142387'
+              name: 'Interface {#IFNAME}: MTU'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.4.{#SNMPINDEX}'
+              key: 'net.if.mtu[{#IFNAME}]'
+              delay: '3600'
+              history: '7d'
+              trends: '0'
+              value_type: UNSIGNED
+              units: 'B'
+              description: 'Maximum Transmission Unit'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '6b071625349847168534980716253498'
+              name: 'Interface {#IFNAME}: MAC Address'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.6.{#SNMPINDEX}'
+              key: 'net.if.mac[{#IFNAME}]'
+              delay: '3600'
+              history: '7d'
+              trends: '0'
+              value_type: CHAR
+              description: 'Physical MAC address'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '7c182736450948278645091827364509'
+              name: 'Interface {#IFNAME}: Incoming Traffic'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}'
+              key: 'net.if.in.octets[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'Bps'
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: []
+              description: 'Incoming traffic on interface {#IFNAME} (64-bit counter)'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '8d293847561049388756102938475610'
+              name: 'Interface {#IFNAME}: Outgoing Traffic'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}'
+              key: 'net.if.out.octets[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'Bps'
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: []
+              description: 'Outgoing traffic on interface {#IFNAME} (64-bit counter)'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: '9e304958672140498867213049586721'
+              name: 'Interface {#IFNAME}: Incoming Errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}'
+              key: 'net.if.in.errors[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              description: 'Incoming errors on interface {#IFNAME}'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+            - uuid: 'af415069783241508978324150697832'
+              name: 'Interface {#IFNAME}: Outgoing Errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}'
+              key: 'net.if.out.errors[{#IFNAME}]'
+              delay: '60'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              description: 'Outgoing errors on interface {#IFNAME}'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFNAME}'
+
+        # --- Memory Type Discovery (Physical, Swap, Cache) ---
+        - uuid: 'b0526170894342618089435261708943'
+          name: 'Memory Type Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#MEMTYPE},1.3.6.1.2.1.25.2.3.1.3]'
+          key: 'vm.memory.discovery'
+          delay: '3600'
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#MEMTYPE}'
+                value: 'Physical memory|Swap space|Cached memory|Memory buffers'
+                operator: MATCHES_REGEX 
+                formulaid: 'A'
+          description: 'Discovery of Memory types (Physical, Swap, Cache) via HOST-RESOURCES-MIB'
+          item_prototypes:
+            - uuid: 'c1637281905443728190546372819054'
+              name: 'Memory: {#MEMTYPE} Total'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.25.2.3.1.5.{#SNMPINDEX}'
+              key: 'vm.memory.total[{#MEMTYPE}]'
+              delay: '3600'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'B'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '1024'
+              description: 'Total size of {#MEMTYPE}'
+              tags:
+                - tag: component
+                  value: memory
+                - tag: type
+                  value: '{#MEMTYPE}'
+
+            - uuid: 'd2748392016544838201657483920165'
+              name: 'Memory: {#MEMTYPE} Used'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.25.2.3.1.6.{#SNMPINDEX}'
+              key: 'vm.memory.used[{#MEMTYPE}]'
+              delay: '300'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'B'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '1024'
+              description: 'Used size of {#MEMTYPE}'
+              tags:
+                - tag: component
+                  value: memory
+                - tag: type
+                  value: '{#MEMTYPE}'
+
+            - uuid: 'e3859403127645948312768594031276'
+              name: 'Memory: {#MEMTYPE} Utilization'
+              type: CALCULATED
+              key: 'vm.memory.util[{#MEMTYPE}]'
+              delay: '300'
+              history: '30d'
+              trends: '365d'
+              value_type: FLOAT
+              units: '%'
+              params: '(last(//vm.memory.used[{#MEMTYPE}]) / last(//vm.memory.total[{#MEMTYPE}])) * 100'
+              description: 'Utilization percentage of {#MEMTYPE}'
+              tags:
+                - tag: component
+                  value: memory
+                - tag: type
+                  value: '{#MEMTYPE}'
+              trigger_prototypes:
+                - uuid: 'f4960514238746058423879605142387'
+                  expression: 'last(/Template ExaGrid SNMP/vm.memory.util[{#MEMTYPE}])>50 and "{#MEMTYPE}"="Swap space"'
+                  name: 'High Swap Space Usage (> 50%)'
+                  priority: HIGH
+                  description: 'The Swap space is over 50% full. This indicates severe memory pressure.'
+                  tags:
+                    - tag: scope
+                      value: performance
+                - uuid: '05071625349847168534980716253498'
+                  expression: 'last(/Template ExaGrid SNMP/vm.memory.util[{#MEMTYPE}])>{$EXAGRID.MEMORY.UTIL.WARN} and "{#MEMTYPE}"="Physical memory"'
+                  name: 'High Physical Memory Usage (> {$EXAGRID.MEMORY.UTIL.WARN}%)'
+                  priority: WARNING
+                  description: 'Physical memory usage is high.'
+                  tags:
+                    - tag: scope
+                      value: performance
+
+        # --- OS File Systems ---
+        - uuid: '16182736450948278645091827364509'
+          name: 'OS File System Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#FSNAME},1.3.6.1.2.1.25.2.3.1.3]'
+          key: 'vfs.fs.discovery'
+          delay: '3600'
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#FSNAME}'
+                value: '^/$|^/var|^/home|^/boot'
+                operator: MATCHES_REGEX 
+                formulaid: 'A'
+          description: 'Discovery of OS file systems via HOST-RESOURCES-MIB'
+          item_prototypes:
+            - uuid: '27293847561049388756102938475610'
+              name: '{#FSNAME}: Space Utilization'
+              type: CALCULATED
+              key: 'vfs.fs.pused[{#FSNAME}]'
+              delay: '300'
+              history: '30d'
+              trends: '365d'
+              value_type: FLOAT
+              units: '%'
+              params: '(last(//vfs.fs.used[{#FSNAME}]) / last(//vfs.fs.total[{#FSNAME}])) * 100'
+              description: 'Space utilization percentage for {#FSNAME}'
+              tags:
+                - tag: component
+                  value: os
+                - tag: filesystem
+                  value: '{#FSNAME}'
+              trigger_prototypes:
+                - uuid: '38304958672140498867213049586721'
+                  expression: 'last(/Template ExaGrid SNMP/vfs.fs.pused[{#FSNAME}])>90'
+                  name: 'OS Filesystem {#FSNAME} is Critical (>90%)'
+                  priority: HIGH
+                  description: 'The OS filesystem {#FSNAME} is nearly full.'
+                  tags:
+                    - tag: scope
+                      value: capacity
+
+            - uuid: '49415069783241508978324150697832'
+              name: '{#FSNAME}: Total Space'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.25.2.3.1.5.{#SNMPINDEX}'
+              key: 'vfs.fs.total[{#FSNAME}]'
+              delay: '300'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'B'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '4096' 
+              description: 'Total space on {#FSNAME}'
+              tags:
+                - tag: component
+                  value: os
+                - tag: filesystem
+                  value: '{#FSNAME}'
+
+            - uuid: '5a526170894342618089435261708943'
+              name: '{#FSNAME}: Used Space'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.25.2.3.1.6.{#SNMPINDEX}'
+              key: 'vfs.fs.used[{#FSNAME}]'
+              delay: '300'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: 'B'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '4096'
+              description: 'Used space on {#FSNAME}'
+              tags:
+                - tag: component
+                  value: os
+                - tag: filesystem
+                  value: '{#FSNAME}'
+
+        # --- CPU Cores ---
+        - uuid: '6b637281905443728190546372819054'
+          name: 'CPU Core Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE},1.3.6.1.2.1.25.3.3.1.2]'
+          key: 'cpu.core.discovery'
+          delay: '3600'
+          description: 'Discovery of CPU cores via HOST-RESOURCES-MIB'
+          item_prototypes:
+            - uuid: '7c748392016544838201657483920165'
+              name: 'CPU Core {#SNMPINDEX} Load'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.25.3.3.1.2.{#SNMPINDEX}'
+              key: 'system.cpu.load[{#SNMPINDEX}]'
+              delay: '60'
+              history: '30d'
+              trends: '365d'
+              value_type: UNSIGNED
+              units: '%'
+              description: 'Load of CPU Core {#SNMPINDEX}'
+              tags:
+                - tag: component
+                  value: cpu
+              trigger_prototypes:
+                - uuid: '8d859403127645948312768594031276'
+                  expression: 'min(/Template ExaGrid SNMP/system.cpu.load[{#SNMPINDEX}],5m)>{$EXAGRID.CPU.UTIL.WARN}'
+                  name: 'High CPU Load on Core {#SNMPINDEX} (> {$EXAGRID.CPU.UTIL.WARN}%)'
+                  priority: WARNING
+                  description: 'CPU Core {#SNMPINDEX} is under high load (>70%) for 5 minutes.'
+                  tags:
+                    - tag: scope
+                      value: performance
+
+                - uuid: '9e960514238746058423879605142387'
+                  expression: 'min(/Template ExaGrid SNMP/system.cpu.load[{#SNMPINDEX}],10m)>{$EXAGRID.CPU.UTIL.CRIT}'
+                  name: 'Critical CPU Load on Core {#SNMPINDEX} (> {$EXAGRID.CPU.UTIL.CRIT}%)'
+                  priority: HIGH
+                  description: 'CPU Core {#SNMPINDEX} is under critical load (>95%) for 10 minutes.'
+                  tags:
+                    - tag: scope
+                      value: performance
+
+      macros:
+        - macro: '{$SNMP_COMMUNITY}'
+          value: 'public'
+          description: 'SNMP community string'
+        - macro: '{$EXAGRID.LANDING.WARN}'
+          value: '75'
+          description: 'Landing space warning threshold (%)'
+        - macro: '{$EXAGRID.LANDING.CRIT}'
+          value: '90'
+          description: 'Landing space critical threshold (%)'
+        - macro: '{$EXAGRID.RETENTION.WARN}'
+          value: '75'
+          description: 'Retention space warning threshold (%)'
+        - macro: '{$EXAGRID.RETENTION.CRIT}'
+          value: '90'
+          description: 'Retention space critical threshold (%)'
+        - macro: '{$EXAGRID.PENDING.DEDUP.THRESHOLD}'
+          value: '1000'
+          description: 'Pending deduplication alert threshold (GB)'
+        - macro: '{$EXAGRID.PENDING.REPLICATION.THRESHOLD}'
+          value: '1000'
+          description: 'Pending replication alert threshold (GB)'
+        - macro: '{$EXAGRID.CPU.UTIL.WARN}'
+          value: '70'
+          description: 'Warning threshold for CPU utilization (%)'
+        - macro: '{$EXAGRID.CPU.UTIL.CRIT}'
+          value: '95'
+          description: 'Critical threshold for CPU utilization (%)'
+        - macro: '{$EXAGRID.MEMORY.UTIL.WARN}'
+          value: '70'
+          description: 'Warning threshold for Memory utilization (%)'
+
+      valuemaps:
+        - uuid: 'af071625349847168534980716253498'
+          name: 'ExaGrid Alarm State'
+          mappings:
+            - value: '1'
+              newvalue: 'Normal'
+            - value: '2'
+              newvalue: 'Warning'
+            - value: '3'
+              newvalue: 'Error'
+
+  triggers:
+    - uuid: 'b0182736450948278645091827364509'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.server.alarm.state)=3'
+      name: 'ExaGrid: System status is Critical'
+      priority: HIGH
+      description: 'The ExaGrid server is in an Error Alarm State.'
+      tags:
+        - tag: scope
+          value: availability
+    - uuid: 'c1293847561049388756102938475610'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.server.alarm.state)=2'
+      name: 'ExaGrid: System status is Warning'
+      priority: WARNING
+      description: 'The ExaGrid server is in a Warning Alarm State.'
+      dependencies:
+        - name: 'ExaGrid: System status is Critical'
+          expression: 'last(/Template ExaGrid SNMP/exagrid.server.alarm.state)=3'
+      tags:
+        - tag: scope
+          value: availability
+    - uuid: 'd2304958672140498867213049586721'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.landing.used.percent)>{$EXAGRID.LANDING.CRIT}'
+      name: 'ExaGrid: Landing Space Usage is Critical (> {$EXAGRID.LANDING.CRIT}%)'
+      priority: HIGH
+      description: 'Landing space usage is above the critical threshold.'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: 'e3415069783241508978324150697832'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.landing.used.percent)>{$EXAGRID.LANDING.WARN}'
+      name: 'ExaGrid: Landing Space Usage is High (> {$EXAGRID.LANDING.WARN}%)'
+      priority: WARNING
+      description: 'Landing space usage is above the warning threshold.'
+      dependencies:
+        - name: 'ExaGrid: Landing Space Usage is Critical (> {$EXAGRID.LANDING.CRIT}%)'
+          expression: 'last(/Template ExaGrid SNMP/exagrid.landing.used.percent)>{$EXAGRID.LANDING.CRIT}'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: 'f4526170894342618089435261708943'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.retention.used.percent)>{$EXAGRID.RETENTION.CRIT}'
+      name: 'ExaGrid: Retention Space Usage is Critical (> {$EXAGRID.RETENTION.CRIT}%)'
+      priority: HIGH
+      description: 'Retention space usage is above the critical threshold.'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: '05637281905443728190546372819054'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.retention.used.percent)>{$EXAGRID.RETENTION.WARN}'
+      name: 'ExaGrid: Retention Space Usage is High (> {$EXAGRID.RETENTION.WARN}%)'
+      priority: WARNING
+      description: 'Retention space usage is above the warning threshold.'
+      dependencies:
+        - name: 'ExaGrid: Retention Space Usage is Critical (> {$EXAGRID.RETENTION.CRIT}%)'
+          expression: 'last(/Template ExaGrid SNMP/exagrid.retention.used.percent)>{$EXAGRID.RETENTION.CRIT}'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: '16748392016544838201657483920165'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.pending.dedup) > ({$EXAGRID.PENDING.DEDUP.THRESHOLD} * 1073741824)'
+      name: 'ExaGrid: Pending Deduplication Queue is High'
+      priority: WARNING
+      description: 'The amount of data pending deduplication exceeds the threshold of {$EXAGRID.PENDING.DEDUP.THRESHOLD} GB.'
+      tags:
+        - tag: scope
+          value: performance
+    - uuid: '27859403127645948312768594031276'
+      expression: 'last(/Template ExaGrid SNMP/exagrid.pending.replication) > ({$EXAGRID.PENDING.REPLICATION.THRESHOLD} * 1073741824)'
+      name: 'ExaGrid: Pending Replication Queue is High'
+      priority: WARNING
+      description: 'The amount of data pending replication exceeds the threshold of {$EXAGRID.PENDING.REPLICATION.THRESHOLD} GB.'
+      tags:
+        - tag: scope
+          value: performance
